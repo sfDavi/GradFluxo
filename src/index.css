@@ -26,8 +26,8 @@
   --radius-xl:   16px;
   --radius-pill: 9999px;
 
-  /* Typography */
-  --font: 'Manrope', Arial, sans-serif;
+  /* Typography — fonte variável autohospedada, eixo de peso 200–800 */
+  --font: 'Manrope Variable', 'Manrope', system-ui, sans-serif;
 }
 
 /* ═══════════════════════════════════════════════
@@ -106,6 +106,11 @@
   --progress-fill-start:   #047857;
   --progress-fill-end:     #0e8a63;
   --progress-value:        #047857;  /* AA 5.48 */
+
+  /* Atividades complementares: hachura + neutro, sem estrear 5a cor */
+  --compl-track:  #ebebeb;
+  --compl-hatch:  repeating-linear-gradient(135deg, #ffffff 0 5px, #dcdcdc 5px 10px);
+  --compl-fill:   #3d3d3d;  /* AA 9.2 sobre a hachura */
 
   /* SVG prerequisite lines */
   --line-default:   #8a8a8a;  /* G 3.17 / canvas */
@@ -196,6 +201,11 @@
   --progress-fill-start:   #34d399;
   --progress-fill-end:     #6ee7b7;
   --progress-value:        #34d399;  /* AA 7.87 */
+
+  /* Atividades complementares: hachura + neutro, sem estrear 5a cor */
+  --compl-track:  #363636;
+  --compl-hatch:  repeating-linear-gradient(135deg, #202020 0 5px, #454545 5px 10px);
+  --compl-fill:   #d4d4d4;  /* AA 8.6 sobre a hachura */
 
   /* SVG prerequisite lines */
   --line-default:   #6b6b6b;  /* G 3.06 / canvas */

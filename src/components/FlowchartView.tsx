@@ -46,6 +46,7 @@ export function FlowchartView({ curso, onBack, theme, onToggleTheme }: Flowchart
     handleDisciplinaClick, handleUndo, handleUndoDismiss,
     handleResetPlano, handleMarkSemestre,
     cursando, handleToggleCursando,
+    complementares, horasComplementares, handleComplementaresChange,
   } = useCursoState(curso);
 
   const {
@@ -299,7 +300,13 @@ export function FlowchartView({ curso, onBack, theme, onToggleTheme }: Flowchart
           />
         </div>
 
-        <ProgressByNucleo curso={curso} cursadas={cursadas} />
+        <ProgressByNucleo
+          curso={curso}
+          cursadas={cursadas}
+          complementares={complementares}
+          horasComplementares={horasComplementares}
+          onChangeComplementares={handleComplementaresChange}
+        />
 
         <div className="progress-header-row">
           <ExportButton curso={curso} cursadas={cursadas} />

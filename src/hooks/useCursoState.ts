@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Curso, Disciplina } from '../types';
 import { calcularStatus } from '../utils/calcularStatus';
+import { getHorasComplementares } from '../utils/cargaHoraria';
 
 // ─── localStorage helpers ───
 
@@ -64,6 +65,33 @@ function saveCursadas(codigoCurso: string, cursadas: Set<string>): void {
   }
 }
 
+function getComplementaresKey(codigoCurso: string): string {
+  return `gradfluxo-complementares-${codigoCurso}`;
+}
+
+function loadComplementares(codigoCurso: string, max: number): number {
+  try {
+    const stored = localStorage.getItem(getComplementaresKey(codigoCurso));
+    if (stored) {
+      const horas = Number(stored);
+      if (Number.isFinite(horas)) {
+        return Math.min(Math.max(Math.round(horas), 0), max);
+      }
+    }
+  } catch {
+    // ignore corrupted data
+  }
+  return 0;
+}
+
+function saveComplementares(codigoCurso: string, horas: number): void {
+  if (horas <= 0) {
+    localStorage.removeItem(getComplementaresKey(codigoCurso));
+  } else {
+    localStorage.setItem(getComplementaresKey(codigoCurso), String(horas));
+  }
+}
+
 function getCursandoKey(codigoCurso: string): string {
   return `gradfluxo-cursando-${codigoCurso}`;
 }
@@ -101,6 +129,13 @@ export function useCursoState(curso: Curso) {
   } | null>(null);
   const [cursando, setCursando] = useState<Set<string>>(() => loadCursando(curso.codigoCurso));
 
+  // Teto das atividades complementares: fixo por grade, derivado do JSON
+  const horasComplementares = useMemo(() => getHorasComplementares(curso), [curso]);
+
+  const [complementares, setComplementares] = useState<number>(() =>
+    loadComplementares(curso.codigoCurso, horasComplementares)
+  );
+
   // ─── Persistence ───
 
   useEffect(() => {
@@ -114,6 +149,10 @@ export function useCursoState(curso: Curso) {
   useEffect(() => {
     saveCursando(curso.codigoCurso, cursando);
   }, [curso.codigoCurso, cursando]);
+
+  useEffect(() => {
+    saveComplementares(curso.codigoCurso, complementares);
+  }, [curso.codigoCurso, complementares]);
 
   // ─── Derived data ───
 
@@ -166,16 +205,19 @@ export function useCursoState(curso: Curso) {
   const hasPlano = Object.keys(plano).length > 0;
 
   const progressInfo = useMemo(() => {
-    let completed = 0;
+    let disciplinasHoras = 0;
     for (const d of curso.disciplinas) {
       if (cursadas.has(d.codigoDisciplina)) {
-        completed += d.cargaHoraria;
+        disciplinasHoras += d.cargaHoraria;
       }
     }
+    // as complementares entram no total: sem elas a barra tem um teto
+    // abaixo de 100% que o aluno não tem como explicar
+    const completed = disciplinasHoras + complementares;
     const total = curso.cargaHorariaTotal;
     const percentage = total > 0 ? (completed / total) * 100 : 0;
-    return { completed, total, percentage };
-  }, [curso.disciplinas, curso.cargaHorariaTotal, cursadas]);
+    return { completed, total, percentage, disciplinasHoras };
+  }, [curso.disciplinas, curso.cargaHorariaTotal, cursadas, complementares]);
 
   // ─── Handlers ───
 
@@ -262,8 +304,17 @@ export function useCursoState(curso: Curso) {
     setPlano({});
     setCursadas(new Set());
     setCursando(new Set());
+    setComplementares(0);
     setUndoInfo(null);
   }, []);
+
+  const handleComplementaresChange = useCallback(
+    (horas: number) => {
+      if (!Number.isFinite(horas)) return;
+      setComplementares(Math.min(Math.max(Math.round(horas), 0), horasComplementares));
+    },
+    [horasComplementares]
+  );
 
   const handleMarkSemestre = useCallback(
     (sem: number) => {
@@ -324,5 +375,8 @@ export function useCursoState(curso: Curso) {
     handleUndoDismiss,
     handleResetPlano,
     handleMarkSemestre,
+    complementares,
+    horasComplementares,
+    handleComplementaresChange,
   };
 }
