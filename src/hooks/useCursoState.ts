@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Curso, Disciplina } from '../types';
 import { calcularStatus } from '../utils/calcularStatus';
-import { getHorasComplementares } from '../utils/cargaHoraria';
+import {
+  getHorasComplementares,
+  loadComplementares,
+  saveComplementares,
+} from '../utils/cargaHoraria';
 
 // ─── localStorage helpers ───
 
@@ -62,33 +66,6 @@ function saveCursadas(codigoCurso: string, cursadas: Set<string>): void {
     localStorage.removeItem(getStorageKey(codigoCurso));
   } else {
     localStorage.setItem(getStorageKey(codigoCurso), JSON.stringify([...cursadas]));
-  }
-}
-
-function getComplementaresKey(codigoCurso: string): string {
-  return `gradfluxo-complementares-${codigoCurso}`;
-}
-
-function loadComplementares(codigoCurso: string, max: number): number {
-  try {
-    const stored = localStorage.getItem(getComplementaresKey(codigoCurso));
-    if (stored) {
-      const horas = Number(stored);
-      if (Number.isFinite(horas)) {
-        return Math.min(Math.max(Math.round(horas), 0), max);
-      }
-    }
-  } catch {
-    // ignore corrupted data
-  }
-  return 0;
-}
-
-function saveComplementares(codigoCurso: string, horas: number): void {
-  if (horas <= 0) {
-    localStorage.removeItem(getComplementaresKey(codigoCurso));
-  } else {
-    localStorage.setItem(getComplementaresKey(codigoCurso), String(horas));
   }
 }
 

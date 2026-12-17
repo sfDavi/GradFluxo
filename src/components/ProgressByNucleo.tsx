@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Curso, Nucleo } from '../types';
+import { getPassoComplementares } from '../utils/cargaHoraria';
 
 interface ProgressByNucleoProps {
   curso: Curso;
@@ -18,9 +19,6 @@ const nucleoConfig: { nucleo: Nucleo; label: string; cssVar: string; field: keyo
   { nucleo: 'optativo', label: 'Optativo', cssVar: 'var(--nucleo-optativo)', field: 'cargaHorariaNucleoOptativo' },
 ];
 
-/** Passo do slider: as cargas horárias do catálogo são múltiplas de 8. */
-const PASSO = 8;
-
 export function ProgressByNucleo({
   curso,
   cursadas,
@@ -28,6 +26,8 @@ export function ProgressByNucleo({
   horasComplementares,
   onChangeComplementares,
 }: ProgressByNucleoProps) {
+  // o passo depende do teto da grade: ver getPassoComplementares
+  const passo = getPassoComplementares(horasComplementares);
   const [editando, setEditando] = useState(false);
   const [rascunho, setRascunho] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -108,7 +108,7 @@ export function ProgressByNucleo({
                   inputMode="numeric"
                   min={0}
                   max={horasComplementares}
-                  step={PASSO}
+                  step={1}
                   value={rascunho}
                   aria-label="Horas de atividades complementares cumpridas"
                   onChange={(e) => setRascunho(e.target.value)}
@@ -138,7 +138,7 @@ export function ProgressByNucleo({
             type="range"
             min={0}
             max={horasComplementares}
-            step={PASSO}
+            step={passo}
             value={complementares}
             aria-label="Horas de atividades complementares cumpridas"
             style={{ '--pct': `${complPercent}%` } as React.CSSProperties}

@@ -1,4 +1,5 @@
 import type { Curso } from '../types';
+import { getHorasComplementares, loadComplementares } from './cargaHoraria';
 
 /** Uma grade: o curso em si, mais o que a tela de seleção precisa para diferenciá-la. */
 export interface Grade {
@@ -28,33 +29,47 @@ export function parseCodigoCurso(codigoCurso: string): {
   return { codigoBase: codigoCurso.replace(ANO_NO_FIM, '').trim(), ano: match[1] };
 }
 
-/**
- * Percentual de carga horária cursada, lido do mesmo localStorage que o
- * fluxograma grava. Retorna null quando não há nada salvo para esta grade.
- */
-export function getPercentualSalvo(curso: Curso): number | null {
+function lerCursadas(codigoCurso: string): Set<string> {
   let stored: string | null = null;
   try {
-    stored = localStorage.getItem(`gradfluxo-cursadas-${curso.codigoCurso}`);
+    stored = localStorage.getItem(`gradfluxo-cursadas-${codigoCurso}`);
   } catch {
-    return null; // localStorage bloqueado (aba anônima, cookies desativados)
+    return new Set(); // localStorage bloqueado (aba anônima, cookies desativados)
   }
-  if (!stored) return null;
+  if (!stored) return new Set();
 
-  let codigos: unknown;
   try {
-    codigos = JSON.parse(stored);
+    const codigos: unknown = JSON.parse(stored);
+    if (Array.isArray(codigos)) return new Set(codigos as string[]);
   } catch {
-    return null;
+    // dado corrompido
   }
-  if (!Array.isArray(codigos) || codigos.length === 0) return null;
+  return new Set();
+}
 
-  const cursadas = new Set(codigos as string[]);
-  const horas = curso.disciplinas.reduce(
+/**
+ * Percentual de carga horária cursada, lido do mesmo localStorage que o
+ * fluxograma grava, pela mesma conta: disciplinas marcadas mais as horas de
+ * atividades complementares informadas, sobre a carga horária total. As duas
+ * telas precisam fechar no mesmo número, senão quem completa o curso vê 100%
+ * no fluxograma e 84% na escolha de grade.
+ * Retorna null quando não há nada salvo para esta grade.
+ */
+export function getPercentualSalvo(curso: Curso): number | null {
+  if (curso.cargaHorariaTotal === 0) return null;
+
+  const cursadas = lerCursadas(curso.codigoCurso);
+  const disciplinasHoras = curso.disciplinas.reduce(
     (total, d) => (cursadas.has(d.codigoDisciplina) ? total + d.cargaHoraria : total),
     0
   );
-  if (horas === 0 || curso.cargaHorariaTotal === 0) return null;
+  const complementares = loadComplementares(
+    curso.codigoCurso,
+    getHorasComplementares(curso)
+  );
+
+  const horas = disciplinasHoras + complementares;
+  if (horas === 0) return null;
 
   return Math.round((horas / curso.cargaHorariaTotal) * 100);
 }
