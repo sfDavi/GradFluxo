@@ -26,8 +26,8 @@
   --radius-xl:   16px;
   --radius-pill: 9999px;
 
-  /* Typography */
-  --font: 'Manrope', Arial, sans-serif;
+  /* Typography: fonte variável autohospedada, eixo de peso 200–800 */
+  --font: 'Manrope Variable', 'Manrope', system-ui, sans-serif;
 }
 
 /* ═══════════════════════════════════════════════
@@ -56,29 +56,29 @@
   --color-primary-soft: #dbe8fd;  /* primary sobre ele: AA 5.71 */
   --color-primary-fg:   #ffffff;  /* AA 7.06 sobre primary */
 
-  /* Status — cursada */
+  /* Status: cursada */
   --status-cursada:        #047857;  /* ponto/legenda · AA 5.48 */
   --status-cursada-bg:     #ccf3e0;
   --status-cursada-fg:     #0b5c41;  /* AA 6.66 */
   --status-cursada-meta:   #2f6b57;  /* AA 5.20 */
   --status-cursada-border: #0e8a63;  /* G 3.98 / canvas */
 
-  /* Status — cursável */
+  /* Status: cursável */
   --status-cursavel:        #2f6ae0;  /* AA 4.93 */
   --status-cursavel-bg:     #d8e7ff;
   --status-cursavel-fg:     #17408f;  /* AA 7.75 */
   --status-cursavel-meta:   #3a5da8;  /* AA 5.07 */
   --status-cursavel-border: #2f6ae0;  /* G 4.52 / canvas */
 
-  /* Status — bloqueada */
+  /* Status: bloqueada */
   --status-locked:        #7a7a7a;  /* G 4.29 */
   --status-locked-bg:     #e9e9e9;
   --status-locked-fg:     #3d3d3d;  /* AA 8.95 */
   --status-locked-meta:   #5c5c5c;  /* AA 5.51 */
   --status-locked-border: #7a7a7a;  /* G 3.94 / canvas */
 
-  /* Status — cursando (anel) */
-  --status-cursando: #c2410c;  /* G 4.75 / canvas */
+  /* Status: cursando (anel) */
+  --status-cursando: #b3005c;  /* AA 6.27 / canvas, magenta: nenhum nucleo usa esse matiz */
 
   /* Botão "marcar semestre" concluído */
   --status-done-bg: #047857;
@@ -107,10 +107,15 @@
   --progress-fill-end:     #0e8a63;
   --progress-value:        #047857;  /* AA 5.48 */
 
+  /* Atividades complementares: hachura + neutro, sem estrear 5a cor */
+  --compl-track:  #ebebeb;
+  --compl-hatch:  repeating-linear-gradient(135deg, #ffffff 0 5px, #dcdcdc 5px 10px);
+  --compl-fill:   #3d3d3d;  /* AA 9.2 sobre a hachura */
+
   /* SVG prerequisite lines */
   --line-default:   #8a8a8a;  /* G 3.17 / canvas */
-  --line-dimmed:    #8a8a8a;  /* G 3.17 — esmaece pela espessura, não pela cor */
-  --line-highlight: #024ad8;  /* AA 6.48 */
+  --line-dimmed:    #8a8a8a;  /* G 3.17, esmaece pela espessura, não pela cor */
+  --line-highlight: #024ad8;  /* AA 6.48, azul do sistema */
 
   /* Elevation */
   --shadow-lift:  0 2px 8px  rgba(26, 26, 26, 0.10);
@@ -146,29 +151,29 @@
   --color-primary-soft: #16243d;  /* primary sobre ele: AA 5.13 */
   --color-primary-fg:   #16243d;  /* AA 5.13 sobre primary */
 
-  /* Status — cursada */
+  /* Status: cursada */
   --status-cursada:        #6ee7b7;  /* ponto/legenda · AA 9.93 */
   --status-cursada-bg:     #0f3d2e;
   --status-cursada-fg:     #6ee7b7;  /* AA 7.98 */
   --status-cursada-meta:   #8fbfa9;  /* AA 5.90 */
   --status-cursada-border: #35a37a;  /* G 5.18 / canvas */
 
-  /* Status — cursável */
+  /* Status: cursável */
   --status-cursavel:        #4a7fe0;  /* G 3.89 */
   --status-cursavel-bg:     #17305c;
   --status-cursavel-fg:     #a8c8ff;  /* AA 7.67 */
   --status-cursavel-meta:   #8ba4d1;  /* AA 5.16 */
   --status-cursavel-border: #4a7fe0;  /* G 4.19 / canvas */
 
-  /* Status — bloqueada */
+  /* Status: bloqueada */
   --status-locked:        #858585;  /* G 4.10 */
   --status-locked-bg:     #2e2e2e;
   --status-locked-fg:     #c9c9c9;  /* AA 8.20 */
   --status-locked-meta:   #a3a3a3;  /* AA 5.38 */
   --status-locked-border: #858585;  /* G 4.42 / canvas */
 
-  /* Status — cursando (anel) */
-  --status-cursando: #fb923c;  /* G 7.20 / canvas */
+  /* Status: cursando (anel) */
+  --status-cursando: #ff8ad8;  /* AA 7.66 / canvas, magenta: nenhum nucleo usa esse matiz */
 
   /* Botão "marcar semestre" concluído */
   --status-done-bg: #6ee7b7;
@@ -197,10 +202,15 @@
   --progress-fill-end:     #6ee7b7;
   --progress-value:        #34d399;  /* AA 7.87 */
 
+  /* Atividades complementares: hachura + neutro, sem estrear 5a cor */
+  --compl-track:  #363636;
+  --compl-hatch:  repeating-linear-gradient(135deg, #202020 0 5px, #454545 5px 10px);
+  --compl-fill:   #d4d4d4;  /* AA 8.6 sobre a hachura */
+
   /* SVG prerequisite lines */
   --line-default:   #6b6b6b;  /* G 3.06 / canvas */
-  --line-dimmed:    #6b6b6b;  /* G 3.06 — esmaece pela espessura, não pela cor */
-  --line-highlight: #5b91ff;  /* AA 5.38 */
+  --line-dimmed:    #6b6b6b;  /* G 3.06, esmaece pela espessura, não pela cor */
+  --line-highlight: #5b91ff;  /* AA 5.38, azul do sistema */
 
   /* Elevation */
   --shadow-lift:  0 2px 8px  rgba(0, 0, 0, 0.45);

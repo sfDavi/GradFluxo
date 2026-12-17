@@ -60,7 +60,7 @@ export function ImportButton({ curso, validCodes, onImport }: ImportButtonProps)
           }
 
           if (data.codigoCurso && data.codigoCurso !== curso.codigoCurso) {
-            // Course mismatch — ask for confirmation
+            // Course mismatch: ask for confirmation
             setPendingImport(data.cursadas);
             return;
           }
@@ -85,7 +85,7 @@ export function ImportButton({ curso, validCodes, onImport }: ImportButtonProps)
         onChange={handleFile}
       />
       <button
-        className="export-button"
+        className="action-button"
         onClick={() => fileRef.current?.click()}
         title="Importar progresso"
       >

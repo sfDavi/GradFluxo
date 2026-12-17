@@ -6,7 +6,7 @@ import { useFilters } from '../hooks/useFilters';
 import { useMobileDetect } from '../hooks/useMobileDetect';
 import { usePrerequisiteLines } from '../hooks/usePrerequisiteLines';
 import { DisciplinaDrawer } from './DisciplinaDrawer';
-import { ExportButton } from './ExportButton';
+import { SaveButton } from './SaveButton';
 import { ImportButton } from './ImportButton';
 import { FilterChips } from './FilterChips';
 import { MobileAccordion } from './MobileAccordion';
@@ -46,6 +46,7 @@ export function FlowchartView({ curso, onBack, theme, onToggleTheme }: Flowchart
     handleDisciplinaClick, handleUndo, handleUndoDismiss,
     handleResetPlano, handleMarkSemestre,
     cursando, handleToggleCursando,
+    complementares, horasComplementares, handleComplementaresChange,
   } = useCursoState(curso);
 
   const {
@@ -299,10 +300,16 @@ export function FlowchartView({ curso, onBack, theme, onToggleTheme }: Flowchart
           />
         </div>
 
-        <ProgressByNucleo curso={curso} cursadas={cursadas} />
+        <ProgressByNucleo
+          curso={curso}
+          cursadas={cursadas}
+          complementares={complementares}
+          horasComplementares={horasComplementares}
+          onChangeComplementares={handleComplementaresChange}
+        />
 
         <div className="progress-header-row">
-          <ExportButton curso={curso} cursadas={cursadas} />
+          <SaveButton curso={curso} cursadas={cursadas} />
           <ImportButton
             curso={curso}
             validCodes={validCodes}
