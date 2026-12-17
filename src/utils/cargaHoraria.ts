@@ -6,7 +6,7 @@ import type { Curso } from '../types';
  *
  * Nos seis cursos do catálogo a soma das disciplinas por núcleo bate
  * exatamente com os quatro campos declarados, então a lacuna é sempre
- * `total − (comum + específico + livre + optativo)` — de 100 h em Ciência da
+ * `total − (comum + específico + livre + optativo)`, de 100 h em Ciência da
  * Computação a 512 h em Inteligência Artificial. Sem contá-la, o progresso
  * tem um teto invisível e nunca chega a 100%.
  */

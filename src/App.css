@@ -968,30 +968,43 @@
 
 /* ─── Search / Hover highlighting ───
    Destaque ADITIVO: nenhum card perde a cor de status.
-   O status é a informação principal do fluxograma — apagá-lo
+   O status é a informação principal do fluxograma, e apagá-lo
    (por opacity ou por cinza) custa mais do que o destaque ganha.
-   Quem entra em foco recebe um halo: outline separado da borda
-   do card por um respiro de 2px, que deixa ver a cor do canvas
-   entre os dois. O halo não usa nenhuma cor de status, então
-   funciona por cima de verde, azul ou cinza igualmente.
+   Quem entra em foco recebe um halo separado da borda do card
+   por um respiro, que deixa ver a cor do canvas entre os dois.
+   O halo não usa nenhuma cor de status, então funciona por cima
+   de verde, azul ou cinza igualmente.
+   A cadeia leva anel duplo: 2px azul tracejado por dentro e 2px
+   neutro por fora. O aro neutro é o que resolve o problema antigo,
+   em que o azul sozinho sumia ao lado das faixas de núcleo, com
+   1,01 de luminância contra Livre e 1,07 contra Optativo. Ele
+   garante 15,96 no Claro e 16,29 no Escuro contra o canvas,
+   qualquer que seja a vizinhança.
+   O tracejado é o segundo sinal, além da cor, que separa a cadeia
+   do card sob o cursor, que fica com anel contínuo.
    No hover, os cards fora da cadeia esmaecem levemente (80%)
-   para reforçar o foco — leve o bastante para o status
+   para reforçar o foco, leve o bastante para o status
    continuar legível. */
 
 .flowchart-grid.is-hovering .discipline-card:not(.is-hovered):not(.is-highlighted) {
   opacity: 0.80;
 }
 
-/* cadeia de pré-requisitos — mesma cor das linhas destacadas */
+/* cadeia de pré-requisitos: azul do sistema, a mesma cor das
+   linhas destacadas. O box-shadow pinta atrás do card e o outline
+   por cima, então o tracejado fica sobre a faixa da cor do canvas
+   e o aro neutro fecha o conjunto 6px adiante. */
 .flowchart-grid.is-hovering .discipline-card.is-highlighted,
 .flowchart-grid.is-searching .discipline-card.is-search-match,
 .mobile-accordion.is-searching .discipline-card.is-search-match {
-  outline: 3px solid var(--line-highlight);
+  outline: 2px dashed var(--line-highlight);
   outline-offset: 2px;
+  box-shadow: 0 0 0 6px var(--color-canvas),
+              0 0 0 8px var(--color-ink);
   z-index: 3;
 }
 
-/* a disciplina sob o cursor — tinta pura, que não é cor de
+/* a disciplina sob o cursor: tinta pura, que não é cor de
    nenhum status, para se distinguir do resto da cadeia */
 .flowchart-grid.is-hovering .discipline-card.is-hovered {
   outline: 3px solid var(--color-ink);
@@ -1036,7 +1049,7 @@
   border-bottom: 1px solid var(--color-hairline);
 }
 
-/* mark-semester button — 24×24 é o mínimo da WCAG 2.2 · 2.5.8 */
+/* mark-semester button: 24×24 é o mínimo da WCAG 2.2 · 2.5.8 */
 .mark-semester-btn {
   position: relative;
   width: 24px;
@@ -1084,9 +1097,9 @@
 .semester-cards {
   display: flex;
   flex-direction: column;
-  /* 12px dá folga para o halo de 5px (offset 2 + traço 3)
-     de dois cards vizinhos destacados ao mesmo tempo */
-  gap: var(--space-sm);
+  /* 16px dá folga para o anel duplo, que vai até 8px do card,
+     quando dois vizinhos entram na mesma cadeia */
+  gap: var(--space-md);
 }
 
 /* ─── Discipline Card ─── */
@@ -1242,26 +1255,39 @@
   outline-offset: -1px;
 }
 
+/* marcar com o botão direito: anel duplo, magenta tracejado por
+   dentro e neutro por fora. O magenta não é matiz de nenhum núcleo
+   e o aro neutro garante o degrau de luminância (15,96 no Claro,
+   16,29 no Escuro contra o canvas) que a cor sozinha não dá. */
 .discipline-card.is-cursando {
-  box-shadow: 0 0 0 2px var(--status-cursando);
+  outline: 2px dashed var(--status-cursando);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px var(--color-canvas),
+              0 0 0 8px var(--color-ink);
 }
 
 .discipline-card.is-cursando[data-status="cursada"]:hover,
 .discipline-card.is-cursando[data-status="cursavel"]:hover {
-  box-shadow: var(--shadow-lift), 0 0 0 2px var(--status-cursando);
+  box-shadow: 0 0 0 6px var(--color-canvas),
+              0 0 0 8px var(--color-ink),
+              var(--shadow-lift);
 }
 
-/* o halo do hover não pode engolir o anel de "cursando":
-   o anel fica colado no card, o halo 2px além dele */
+/* sob o cursor, o anel contínuo de tinta é quem manda: o magenta
+   recolhe para um aro colado no card, para os dois não brigarem */
 .flowchart-grid.is-hovering .discipline-card.is-hovered.is-cursando {
-  box-shadow: var(--shadow-float), 0 0 0 2px var(--status-cursando);
+  box-shadow: 0 0 0 2px var(--status-cursando), var(--shadow-float);
   outline-offset: 4px;
 }
 
+/* cadeia + cursando: o aro magenta fica colado no card e o anel
+   duplo azul da cadeia segue por fora, sem engolir nenhum dos três */
 .flowchart-grid.is-hovering .discipline-card.is-highlighted.is-cursando,
 .flowchart-grid.is-searching .discipline-card.is-search-match.is-cursando,
 .mobile-accordion.is-searching .discipline-card.is-search-match.is-cursando {
-  outline-offset: 4px;
+  box-shadow: 0 0 0 2px var(--status-cursando),
+              0 0 0 6px var(--color-canvas),
+              0 0 0 8px var(--color-ink);
 }
 
 /* ═══════════════════════════════════════════════
@@ -1285,8 +1311,7 @@
 }
 
 /* button-outline-ink */
-.export-button,
-.import-button {
+.action-button {
   display: inline-flex;
   align-items: center;
   gap: var(--space-xxs);
@@ -1304,8 +1329,7 @@
   transition: background 0.15s, border-color 0.15s;
 }
 
-.export-button:hover,
-.import-button:hover {
+.action-button:hover {
   background: var(--color-cloud);
   border-color: var(--color-ink);
 }
@@ -1840,6 +1864,56 @@
   color: var(--color-primary-fg);
 }
 
+/* ─── Save Dialog (progresso já salvo no navegador) ─── */
+
+.save-dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--color-surface);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-xl);
+  padding: var(--space-xl);
+  z-index: 102;
+  max-width: 440px;
+  width: 90%;
+  box-shadow: var(--shadow-float);
+  animation: fadeIn 0.2s ease;
+}
+
+.save-dialog-title {
+  margin: 0 0 var(--space-sm);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+  color: var(--color-ink);
+}
+
+.save-dialog-text {
+  margin: 0 0 var(--space-sm);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--color-ink-soft);
+}
+
+.save-dialog-hint {
+  margin: 0 0 var(--space-xl);
+  padding-left: var(--space-sm);
+  border-left: 2px solid var(--color-hairline-strong);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--color-graphite);
+}
+
+.save-dialog-actions {
+  display: flex;
+  gap: var(--space-xs);
+  justify-content: flex-end;
+}
+
 /* ─── Import Toast ─── */
 
 .import-toast {
@@ -2002,7 +2076,7 @@
 .accordion-content {
   display: flex;
   flex-direction: column;
-  gap: var(--space-sm);
+  gap: var(--space-md);
   padding: var(--space-sm);
   animation: accordionOpen 0.2s ease;
 }
