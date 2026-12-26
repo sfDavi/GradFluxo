@@ -174,7 +174,7 @@
       "semestre": 5,
       "cargaHoraria": 96,
       "nucleo": "especifico",
-      "prerequisitos": ["IFI0325"]
+      "prerequisitos": []
     },
     {
       "codigoDisciplina": "IME0065",
