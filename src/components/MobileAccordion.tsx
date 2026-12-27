@@ -82,9 +82,16 @@ export function MobileAccordion({
                       data-nucleo={d.nucleo}
                       className={`discipline-card${isSearchMatch ? ' is-search-match' : ''}${isCursando ? ' is-cursando' : ''}`}
                       title={statusLabels[status]}
-                      onClick={() => onDisciplinaClick(d.codigoDisciplina)}
                       onContextMenu={(e) => onContextMenu(e, d.codigoDisciplina)}
                     >
+                      <button
+                        type="button"
+                        className="discipline-action"
+                        aria-label={`${d.nomeDisciplina}, ${isCursando ? 'cursando' : statusLabels[status]}`}
+                        aria-pressed={status === 'cursada'}
+                        aria-disabled={status === 'nao_cursavel'}
+                        onClick={() => onDisciplinaClick(d.codigoDisciplina)}
+                      />
                       <button
                         className="discipline-info-btn"
                         onClick={(e) => onInfoClick(e, d.codigoDisciplina)}

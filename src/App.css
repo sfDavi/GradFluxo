@@ -2172,3 +2172,40 @@
   /* o rótulo "feito" sai; o número sozinho já diz */
   .grade-pct { font-size: 11.5px; }
 }
+
+.modal-root {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  color: inherit;
+  background: transparent;
+}
+.modal-root::backdrop { background: rgb(0 0 0 / 45%); }
+.modal-root :is(.save-dialog, .import-confirm-dialog) { max-height: 92dvh; overflow: auto; }
+.discipline-action {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: none;
+  border-radius: inherit;
+  background: transparent;
+  cursor: inherit;
+}
+.discipline-action:focus-visible, .discipline-info-btn:focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: -4px;
+  opacity: 1;
+}
+.app-notice { padding: 1rem; text-align: center; }
+@media (max-width: 768px) {
+  .filter-group, .filter-group-chips, .progress-label, .progress-header-row { flex-wrap: wrap; }
+  .filter-group, .filter-group-chips { max-width: 100%; }
+  .filter-chip { padding-inline: var(--space-sm); }
+  .flowchart-header-actions { flex-wrap: wrap; }
+}

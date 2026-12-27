@@ -1,34 +1,35 @@
+import { Modal } from './Modal';
+import type { Progresso } from '../utils/progresso';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Curso } from '../types';
 
 interface SaveButtonProps {
   curso: Curso;
-  cursadas: Set<string>;
+  estado: Progresso;
+  temporario: boolean;
 }
 
-export function SaveButton({ curso, cursadas }: SaveButtonProps) {
+export function SaveButton({ curso, estado, temporario }: SaveButtonProps) {
   const [open, setOpen] = useState(false);
   const confirmRef = useRef<HTMLButtonElement>(null);
 
   const close = useCallback(() => setOpen(false), []);
 
-  // Escape fecha o diálogo; foco inicial no botão de baixar
+  // Foco inicial no botão de baixar
   useEffect(() => {
     if (!open) return;
     confirmRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
   const handleDownload = useCallback(() => {
     const data = {
-      versao: '1.0',
+      versao: '2.0',
       codigoCurso: curso.codigoCurso,
       nomeCurso: curso.nomeCurso,
-      cursadas: [...cursadas],
+      cursadas: [...estado.cursadas],
+      cursando: [...estado.cursando],
+      plano: estado.plano,
+      complementares: estado.complementares,
       dataExportacao: new Date().toISOString(),
     };
 
@@ -43,7 +44,7 @@ export function SaveButton({ curso, cursadas }: SaveButtonProps) {
     link.click();
     URL.revokeObjectURL(url);
     setOpen(false);
-  }, [curso.codigoCurso, curso.nomeCurso, cursadas]);
+  }, [curso.codigoCurso, curso.nomeCurso, estado]);
 
   return (
     <>
@@ -61,28 +62,17 @@ export function SaveButton({ curso, cursadas }: SaveButtonProps) {
       </button>
 
       {open && (
-        <>
-          <div className="drawer-backdrop" onClick={close} />
-          <div
-            className="save-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="save-dialog-title"
-          >
+        <Modal label="Salvar progresso" onClose={close}>
+          <div className="save-dialog">
             <h2 className="save-dialog-title" id="save-dialog-title">
-              Seu progresso já está salvo
+              {temporario ? 'Baixe uma cópia para guardar o progresso' : 'Seu progresso já está salvo'}
             </h2>
             <p className="save-dialog-text">
-              Tudo que você marca fica guardado neste navegador. Quando voltar, o fluxograma
-              estará do jeito que você deixou, sem precisar salvar nada.
-            </p>
-            <p className="save-dialog-text">
-              Quer baixar um arquivo com as disciplinas marcadas? Serve para abrir seu progresso
-              em outro navegador ou computador, pelo botão Importar, e para guardar uma cópia de
-              segurança.
+              O arquivo inclui disciplinas cursadas e em andamento, horas complementares e mudanças
+              de semestre. Use Importar na mesma grade para recuperar o planejamento.
             </p>
             <p className="save-dialog-hint">
-              Limpar os dados do navegador apaga o progresso guardado aqui.
+              {temporario ? 'O armazenamento local está indisponível.' : 'Limpar os dados do navegador apaga a cópia local.'}
             </p>
             <div className="save-dialog-actions">
               <button className="import-confirm-btn import-confirm-cancel" onClick={close}>
@@ -97,7 +87,7 @@ export function SaveButton({ curso, cursadas }: SaveButtonProps) {
               </button>
             </div>
           </div>
-        </>
+        </Modal>
       )}
     </>
   );

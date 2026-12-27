@@ -1,3 +1,4 @@
+import { Modal } from './Modal';
 import { useCallback, useRef, useState } from 'react';
 import type { Curso, Disciplina, Status } from '../types';
 import { useCursoState } from '../hooks/useCursoState';
@@ -17,6 +18,7 @@ import { UndoToast } from './UndoToast';
 
 interface FlowchartViewProps {
   curso: Curso;
+  temporario: boolean;
   onBack: () => void;
   theme: 'dark' | 'light';
   onToggleTheme: () => void;
@@ -35,13 +37,13 @@ const nucleoLabels: Record<string, string> = {
   optativo: 'Optativo',
 };
 
-export function FlowchartView({ curso, onBack, theme, onToggleTheme }: FlowchartViewProps) {
+export function FlowchartView({ curso, temporario, onBack, theme, onToggleTheme }: FlowchartViewProps) {
   const gridRef = useRef<HTMLDivElement>(null);
   const isMobile = useMobileDetect();
 
   const {
-    cursadas, setCursadas, plano, setPlano,
-    statusMap, disciplinasMap, dependentsMap, validCodes,
+    cursadas, estado, aplicar, plano, setPlano,
+    statusMap, disciplinasMap, dependentsMap,
     progressInfo, semestreMap, semestres, hasPlano, undoInfo,
     handleDisciplinaClick, handleUndo, handleUndoDismiss,
     handleResetPlano, handleMarkSemestre,
@@ -58,7 +60,7 @@ export function FlowchartView({ curso, onBack, theme, onToggleTheme }: Flowchart
   const {
     lines, hoveredDisciplina, setHoveredDisciplina,
     highlightedSet, isLineHighlighted,
-  } = usePrerequisiteLines(gridRef, curso, cursadas, plano);
+  } = usePrerequisiteLines(gridRef, curso, isMobile, plano);
 
   const {
     setSearchTerm, activeNucleos, activeStatuses,
@@ -107,16 +109,14 @@ export function FlowchartView({ curso, onBack, theme, onToggleTheme }: Flowchart
           </p>
         </div>
         <div className="flowchart-header-actions">
-          {!isMobile && (
-            <button
-              className="reset-plano-btn"
-              onClick={() => setShowResetConfirm(true)}
-              disabled={!hasPlano && cursadas.size === 0}
-              title="Apaga todo o progresso e rearranjos de semestre"
-            >
-              ↺ Zerar progresso
-            </button>
-          )}
+          <button
+            className="reset-plano-btn"
+            onClick={() => setShowResetConfirm(true)}
+            disabled={!hasPlano && !cursadas.size && !cursando.size && !complementares}
+            title="Apaga todo o progresso e rearranjos de semestre"
+          >
+            ↺ Zerar progresso
+          </button>
           <button
             className={`help-btn${showHelp ? ' is-active' : ''}`}
             onClick={() => setShowHelp((v) => !v)}
@@ -257,12 +257,19 @@ export function FlowchartView({ curso, onBack, theme, onToggleTheme }: Flowchart
                         draggable={canDrag}
                         onDragStart={canDrag ? (e) => handleDragStart(e, d.codigoDisciplina) : undefined}
                         onDragEnd={canDrag ? handleDragEnd : undefined}
-                        onClick={() => handleDisciplinaClick(d.codigoDisciplina)}
                         onContextMenu={(e) => handleContextMenu(e, d.codigoDisciplina)}
                         onMouseEnter={() => setHoveredDisciplina(d.codigoDisciplina)}
                         onMouseLeave={() => setHoveredDisciplina(null)}
                       >
                         {canDrag && <span className="drag-handle" aria-hidden="true">⠿</span>}
+                        <button
+                          type="button"
+                          className="discipline-action"
+                          aria-label={`${d.nomeDisciplina}, ${isCursando ? 'cursando' : statusLabels[status]}`}
+                          aria-pressed={status === 'cursada'}
+                          aria-disabled={status === 'nao_cursavel'}
+                          onClick={() => handleDisciplinaClick(d.codigoDisciplina)}
+                        />
                         <button
                           className="discipline-info-btn"
                           onClick={(e) => handleInfoClick(e, d.codigoDisciplina)}
@@ -309,11 +316,11 @@ export function FlowchartView({ curso, onBack, theme, onToggleTheme }: Flowchart
         />
 
         <div className="progress-header-row">
-          <SaveButton curso={curso} cursadas={cursadas} />
+          <SaveButton curso={curso} estado={estado} temporario={temporario} />
           <ImportButton
             curso={curso}
-            validCodes={validCodes}
-            onImport={setCursadas}
+            estado={estado}
+            onImport={aplicar}
           />
         </div>
       </div>
@@ -343,15 +350,35 @@ export function FlowchartView({ curso, onBack, theme, onToggleTheme }: Flowchart
           }
           onClose={() => setDrawerDisciplina(null)}
           onNavigate={handleDrawerNavigate}
-        />
+        >
+          {statusMap.get(drawerDisciplina) === 'cursavel' && (
+            <button className="action-button" aria-pressed={cursando.has(drawerDisciplina)}
+              onClick={() => handleToggleCursando(drawerDisciplina)}>
+              {cursando.has(drawerDisciplina) ? 'Desmarcar cursando' : 'Marcar como cursando'}
+            </button>
+          )}
+          {['livre', 'optativo'].includes(disciplinasMap.get(drawerDisciplina)!.nucleo) && (
+            <label>Mover para semestre{' '}
+              <select value={plano[drawerDisciplina] ?? disciplinasMap.get(drawerDisciplina)!.semestre}
+                onChange={e => {
+                  const destino = Number(e.target.value);
+                  const novo = { ...plano };
+                  if (destino === disciplinasMap.get(drawerDisciplina)!.semestre) delete novo[drawerDisciplina];
+                  else novo[drawerDisciplina] = destino;
+                  setPlano(novo);
+                }}>
+                {semestres.map(sem => <option key={sem} value={sem}>{sem}º</option>)}
+              </select>
+            </label>
+          )}
+        </DisciplinaDrawer>
       )}
 
       {showResetConfirm && (
-        <>
-          <div className="drawer-backdrop" onClick={() => setShowResetConfirm(false)} />
+        <Modal label="Zerar progresso" onClose={() => setShowResetConfirm(false)}>
           <div className="import-confirm-dialog">
             <p className="import-confirm-text">
-              Isso apaga todas as disciplinas cursadas e os rearranjos de semestre. Essa ação não pode ser desfeita.
+              Isso apaga as marcações, as horas complementares e as mudanças de semestre. Essa ação não pode ser desfeita.
             </p>
             <div className="import-confirm-actions">
               <button
@@ -368,7 +395,7 @@ export function FlowchartView({ curso, onBack, theme, onToggleTheme }: Flowchart
               </button>
             </div>
           </div>
-        </>
+        </Modal>
       )}
     </div>
   );

@@ -1,79 +1,35 @@
-import { useCallback, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Curso } from '../types';
+import { validarArquivo, type Progresso } from '../utils/progresso';
+import { getHorasComplementares } from '../utils/cargaHoraria';
+import { Modal } from './Modal';
 
-interface ImportButtonProps {
+export function ImportButton({ curso, estado, onImport }: {
   curso: Curso;
-  validCodes: Set<string>;
-  onImport: (cursadas: Set<string>) => void;
-}
-
-interface Toast {
-  type: 'success' | 'error' | 'warning';
-  message: string;
-}
-
-export function ImportButton({ curso, validCodes, onImport }: ImportButtonProps) {
+  estado: Progresso;
+  onImport: (novo: Progresso) => void;
+}) {
   const fileRef = useRef<HTMLInputElement>(null);
-  const [toast, setToast] = useState<Toast | null>(null);
-  const [pendingImport, setPendingImport] = useState<string[] | null>(null);
-  const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [pending, setPending] = useState<ReturnType<typeof validarArquivo> | null>(null);
+  const [message, setMessage] = useState('');
+  const [reading, setReading] = useState(false);
 
-  const showToast = useCallback((t: Toast) => {
-    if (toastTimer.current) clearTimeout(toastTimer.current);
-    setToast(t);
-    toastTimer.current = setTimeout(() => setToast(null), 4000);
-  }, []);
-
-  const executeImport = useCallback(
-    (codes: string[]) => {
-      const valid: string[] = [];
-      const invalid: string[] = [];
-      for (const c of codes) {
-        if (validCodes.has(c)) valid.push(c);
-        else invalid.push(c);
-      }
-      onImport(new Set(valid));
-      let msg = `Importadas ${valid.length} disciplinas com sucesso.`;
-      if (invalid.length > 0) {
-        msg += ` ${invalid.length} código(s) ignorado(s): ${invalid.slice(0, 3).join(', ')}${invalid.length > 3 ? '…' : ''}`;
-      }
-      showToast({ type: invalid.length > 0 ? 'warning' : 'success', message: msg });
-      setPendingImport(null);
-    },
-    [validCodes, onImport, showToast]
-  );
-
-  const handleFile = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      // Reset input so same file can be re-selected
-      e.target.value = '';
-
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const data = JSON.parse(reader.result as string);
-          if (!data || !data.versao || !Array.isArray(data.cursadas)) {
-            showToast({ type: 'error', message: 'Arquivo inválido: estrutura JSON incorreta.' });
-            return;
-          }
-
-          if (data.codigoCurso && data.codigoCurso !== curso.codigoCurso) {
-            // Course mismatch: ask for confirmation
-            setPendingImport(data.cursadas);
-            return;
-          }
-
-          executeImport(data.cursadas);
-        } catch {
-          showToast({ type: 'error', message: 'Arquivo inválido: JSON malformado.' });
-        }
-      };
-      reader.readAsText(file);
-    },
-    [curso.codigoCurso, executeImport, showToast]
-  );
+  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setReading(true);
+    setMessage('');
+    try {
+      if (file.size > 1024 * 1024) throw new Error('O arquivo excede 1 MB.');
+      setPending(validarArquivo(await file.text(), curso, estado, getHorasComplementares(curso)));
+    } catch (error) {
+      setMessage(error instanceof Error && !(error instanceof SyntaxError)
+        ? error.message : 'Não foi possível ler o arquivo JSON.');
+    } finally {
+      setReading(false);
+    }
+  }
 
   return (
     <>
@@ -85,7 +41,7 @@ export function ImportButton({ curso, validCodes, onImport }: ImportButtonProps)
         onChange={handleFile}
       />
       <button
-        className="action-button"
+        className="action-button" disabled={reading}
         onClick={() => fileRef.current?.click()}
         title="Importar progresso"
       >
@@ -95,31 +51,29 @@ export function ImportButton({ curso, validCodes, onImport }: ImportButtonProps)
         Importar
       </button>
 
-      {pendingImport && (
-        <>
-          <div className="drawer-backdrop" onClick={() => setPendingImport(null)} />
+      {pending && (
+        <Modal label="Confirmar importação" onClose={() => setPending(null)}>
           <div className="import-confirm-dialog">
             <p className="import-confirm-text">
-              O arquivo pertence a outro curso. Deseja importar mesmo assim?
+              Substituir o progresso de {curso.codigoCurso}? O plano ficará com {pending.estado.cursadas.size} cursadas,
+              {' '}{pending.estado.cursando.size} em andamento, {pending.estado.complementares} h complementares
+              e {Object.keys(pending.estado.plano).length} mudanças de semestre.
             </p>
+            {pending.legado && <p>Arquivo 1.0. As horas, os movimentos e as marcações compatíveis vêm do plano atual.</p>}
             <div className="import-confirm-actions">
-              <button className="import-confirm-btn import-confirm-cancel" onClick={() => setPendingImport(null)}>
-                Cancelar
-              </button>
-              <button className="import-confirm-btn import-confirm-ok" onClick={() => executeImport(pendingImport)}>
-                Importar
-              </button>
+              <button className="import-confirm-btn import-confirm-cancel" onClick={() => setPending(null)}>Cancelar</button>
+              <button className="import-confirm-btn import-confirm-ok" onClick={() => {
+                onImport(pending.estado);
+                setPending(null);
+                setMessage('Progresso importado.');
+              }}>Importar</button>
             </div>
           </div>
-        </>
+        </Modal>
       )}
-
-      {toast && (
-        <div className={`import-toast import-toast-${toast.type}`}>
-          <span>{toast.message}</span>
-          <button className="import-toast-close" onClick={() => setToast(null)}>×</button>
-        </div>
-      )}
+      {message && <div className="import-toast" role="status">{message}
+        <button className="import-toast-close" aria-label="Fechar aviso" onClick={() => setMessage('')}>×</button>
+      </div>}
     </>
   );
 }

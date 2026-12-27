@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { Modal } from './Modal';
 import type { Disciplina, Status } from '../types';
 
 interface DisciplinaDrawerProps {
@@ -7,6 +7,7 @@ interface DisciplinaDrawerProps {
   prerequisitosDisciplinas: Disciplina[];
   dependentesDisciplinas: Disciplina[];
   onClose: () => void;
+  children: React.ReactNode;
   onNavigate: (codigoDisciplina: string) => void;
 }
 
@@ -30,25 +31,11 @@ export function DisciplinaDrawer({
   dependentesDisciplinas,
   onClose,
   onNavigate,
+  children,
 }: DisciplinaDrawerProps) {
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    },
-    [onClose]
-  );
-
-  useEffect(() => {
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [handleKeyDown]);
-
   return (
-    <div className="drawer-backdrop" onClick={onClose}>
-      <aside
-        className="drawer-panel"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Modal label={disciplina.nomeDisciplina} onClose={onClose}>
+      <aside className="drawer-panel">
         <div className="drawer-header">
           <div className="drawer-title-group">
             <span className="drawer-code">{disciplina.codigoDisciplina}</span>
@@ -117,6 +104,7 @@ export function DisciplinaDrawer({
           </div>
         )}
 
+        {children}
         <div className="drawer-section">
           <h3 className="drawer-section-title">Ementa</h3>
           <p className="drawer-ementa">
@@ -124,6 +112,6 @@ export function DisciplinaDrawer({
           </p>
         </div>
       </aside>
-    </div>
+    </Modal>
   );
 }
