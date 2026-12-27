@@ -1,3 +1,5 @@
+import { normalizar, percentual } from './progresso';
+import { read } from '../utils/storage';
 import type { Curso } from '../types';
 import { getHorasComplementares, loadComplementares } from './cargaHoraria';
 
@@ -30,12 +32,7 @@ export function parseCodigoCurso(codigoCurso: string): {
 }
 
 function lerCursadas(codigoCurso: string): Set<string> {
-  let stored: string | null = null;
-  try {
-    stored = localStorage.getItem(`gradfluxo-cursadas-${codigoCurso}`);
-  } catch {
-    return new Set(); // localStorage bloqueado (aba anônima, cookies desativados)
-  }
+  const stored = read(`gradfluxo-cursadas-${codigoCurso}`);
   if (!stored) return new Set();
 
   try {
@@ -58,7 +55,9 @@ function lerCursadas(codigoCurso: string): Set<string> {
 export function getPercentualSalvo(curso: Curso): number | null {
   if (curso.cargaHorariaTotal === 0) return null;
 
-  const cursadas = lerCursadas(curso.codigoCurso);
+  const { cursadas } = normalizar(curso, {
+    cursadas: lerCursadas(curso.codigoCurso), cursando: new Set(), plano: {}, complementares: 0,
+  });
   const disciplinasHoras = curso.disciplinas.reduce(
     (total, d) => (cursadas.has(d.codigoDisciplina) ? total + d.cargaHoraria : total),
     0
@@ -71,7 +70,7 @@ export function getPercentualSalvo(curso: Curso): number | null {
   const horas = disciplinasHoras + complementares;
   if (horas === 0) return null;
 
-  return Math.round((horas / curso.cargaHorariaTotal) * 100);
+  return percentual(horas, curso.cargaHorariaTotal);
 }
 
 /**

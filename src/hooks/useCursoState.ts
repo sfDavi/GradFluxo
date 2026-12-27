@@ -1,5 +1,7 @@
+import { read, write } from '../utils/storage';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Curso, Disciplina } from '../types';
+import { normalizar, percentual, type Progresso } from '../utils/progresso';
 import { calcularStatus } from '../utils/calcularStatus';
 import {
   getHorasComplementares,
@@ -24,7 +26,7 @@ interface PlanoData {
 
 function loadPlano(codigoCurso: string): Record<string, number> {
   try {
-    const stored = localStorage.getItem(getPlanKey(codigoCurso));
+    const stored = read(getPlanKey(codigoCurso));
     if (stored) {
       const data: PlanoData = JSON.parse(stored);
       if (data && data.codigoCurso === codigoCurso && data.movimentos) {
@@ -39,16 +41,16 @@ function loadPlano(codigoCurso: string): Record<string, number> {
 
 function savePlano(codigoCurso: string, movimentos: Record<string, number>): void {
   if (Object.keys(movimentos).length === 0) {
-    localStorage.removeItem(getPlanKey(codigoCurso));
+    write(getPlanKey(codigoCurso), null);
   } else {
     const data: PlanoData = { codigoCurso, movimentos };
-    localStorage.setItem(getPlanKey(codigoCurso), JSON.stringify(data));
+    write(getPlanKey(codigoCurso), JSON.stringify(data));
   }
 }
 
 function loadCursadas(codigoCurso: string): Set<string> {
   try {
-    const stored = localStorage.getItem(getStorageKey(codigoCurso));
+    const stored = read(getStorageKey(codigoCurso));
     if (stored) {
       const arr = JSON.parse(stored);
       if (Array.isArray(arr)) {
@@ -63,9 +65,9 @@ function loadCursadas(codigoCurso: string): Set<string> {
 
 function saveCursadas(codigoCurso: string, cursadas: Set<string>): void {
   if (cursadas.size === 0) {
-    localStorage.removeItem(getStorageKey(codigoCurso));
+    write(getStorageKey(codigoCurso), null);
   } else {
-    localStorage.setItem(getStorageKey(codigoCurso), JSON.stringify([...cursadas]));
+    write(getStorageKey(codigoCurso), JSON.stringify([...cursadas]));
   }
 }
 
@@ -75,7 +77,7 @@ function getCursandoKey(codigoCurso: string): string {
 
 function loadCursando(codigoCurso: string): Set<string> {
   try {
-    const stored = localStorage.getItem(getCursandoKey(codigoCurso));
+    const stored = read(getCursandoKey(codigoCurso));
     if (stored) {
       const arr = JSON.parse(stored);
       if (Array.isArray(arr)) return new Set(arr);
@@ -88,30 +90,28 @@ function loadCursando(codigoCurso: string): Set<string> {
 
 function saveCursando(codigoCurso: string, cursando: Set<string>): void {
   if (cursando.size === 0) {
-    localStorage.removeItem(getCursandoKey(codigoCurso));
+    write(getCursandoKey(codigoCurso), null);
   } else {
-    localStorage.setItem(getCursandoKey(codigoCurso), JSON.stringify([...cursando]));
+    write(getCursandoKey(codigoCurso), JSON.stringify([...cursando]));
   }
 }
 
 // ─── Hook ───
 
 export function useCursoState(curso: Curso) {
-  const [cursadas, setCursadas] = useState<Set<string>>(() => loadCursadas(curso.codigoCurso));
-  const [plano, setPlano] = useState<Record<string, number>>(() => loadPlano(curso.codigoCurso));
+  const horasComplementares = useMemo(() => getHorasComplementares(curso), [curso]);
+  const [estado, setEstado] = useState(() => normalizar(curso, {
+    cursadas: loadCursadas(curso.codigoCurso),
+    cursando: loadCursando(curso.codigoCurso),
+    plano: loadPlano(curso.codigoCurso),
+    complementares: loadComplementares(curso.codigoCurso, horasComplementares),
+  }));
+  const { cursadas, cursando, plano, complementares } = estado;
   const [undoInfo, setUndoInfo] = useState<{
-    snapshot: Set<string>;
+    snapshot: Progresso;
     nomeDisciplina: string;
     cascadeCount: number;
   } | null>(null);
-  const [cursando, setCursando] = useState<Set<string>>(() => loadCursando(curso.codigoCurso));
-
-  // Teto das atividades complementares: fixo por grade, derivado do JSON
-  const horasComplementares = useMemo(() => getHorasComplementares(curso), [curso]);
-
-  const [complementares, setComplementares] = useState<number>(() =>
-    loadComplementares(curso.codigoCurso, horasComplementares)
-  );
 
   // ─── Persistence ───
 
@@ -145,11 +145,6 @@ export function useCursoState(curso: Curso) {
     }
     return map;
   }, [curso.disciplinas]);
-
-  const validCodes = useMemo(
-    () => new Set(curso.disciplinas.map((d) => d.codigoDisciplina)),
-    [curso.disciplinas]
-  );
 
   const dependentsMap = useMemo(() => {
     const map = new Map<string, string[]>();
@@ -192,148 +187,76 @@ export function useCursoState(curso: Curso) {
     // abaixo de 100% que o aluno não tem como explicar
     const completed = disciplinasHoras + complementares;
     const total = curso.cargaHorariaTotal;
-    const percentage = total > 0 ? (completed / total) * 100 : 0;
+    const percentage = percentual(completed, total, 1);
     return { completed, total, percentage, disciplinasHoras };
   }, [curso.disciplinas, curso.cargaHorariaTotal, cursadas, complementares]);
 
   // ─── Handlers ───
 
-  const handleDisciplinaClick = useCallback(
-    (codigoDisciplina: string) => {
-      const status = statusMap.get(codigoDisciplina);
-      if (status === 'cursavel') {
-        setUndoInfo(null);
-        setCursando((prev) => {
-          if (!prev.has(codigoDisciplina)) return prev;
-          const next = new Set(prev);
-          next.delete(codigoDisciplina);
-          return next;
-        });
-        setCursadas((prev) => {
-          const next = new Set(prev);
-          next.add(codigoDisciplina);
-          return next;
-        });
-      } else if (status === 'cursada') {
-        // Compute toRemove outside updaters so it's available for both setCursadas and setCursando
-        const snapshot = new Set(cursadas);
-        const toRemove = new Set<string>();
-        const queue = [codigoDisciplina];
-        while (queue.length > 0) {
-          const code = queue.pop()!;
-          if (toRemove.has(code)) continue;
-          toRemove.add(code);
-          const deps = dependentsMap.get(code) || [];
-          for (const dep of deps) {
-            if (cursadas.has(dep)) {
-              queue.push(dep);
-            }
-          }
-        }
-        const cascadeCount = toRemove.size - 1;
-        if (cascadeCount > 0) {
-          const disc = disciplinasMap.get(codigoDisciplina);
-          setUndoInfo({
-            snapshot,
-            nomeDisciplina: disc?.nomeDisciplina || codigoDisciplina,
-            cascadeCount,
-          });
-        } else {
-          setUndoInfo(null);
-        }
-        setCursadas((prev) => {
-          const next = new Set(prev);
-          for (const code of toRemove) next.delete(code);
-          return next;
-        });
-        setCursando((prev) => {
-          if ([...toRemove].every(code => !prev.has(code))) return prev;
-          const next = new Set(prev);
-          for (const code of toRemove) next.delete(code);
-          return next;
-        });
-      }
-    },
-    [statusMap, dependentsMap, disciplinasMap, cursadas]
-  );
+  const aplicar = useCallback((novo: Progresso) => {
+    setUndoInfo(null);
+    setEstado(novo);
+  }, []);
 
-  const handleUndo = useCallback(() => {
-    if (undoInfo) {
-      setCursadas(undoInfo.snapshot);
-      setUndoInfo(null);
+  const alterarCursadas = (codigos: string[], remover: boolean) => {
+    const novaLista = new Set(cursadas);
+    for (const id of codigos) {
+      if (remover) novaLista.delete(id);
+      else if (statusMap.get(id) === 'cursavel') novaLista.add(id);
     }
-  }, [undoInfo]);
+    const novo = normalizar(curso, { ...estado, cursadas: novaLista });
+    aplicar(novo);
+    const cascadeCount = novaLista.size - novo.cursadas.size;
+    if (remover && cascadeCount > 0) {
+      setUndoInfo({
+        snapshot: estado,
+        nomeDisciplina: codigos.length === 1 ? disciplinasMap.get(codigos[0])!.nomeDisciplina : 'o semestre',
+        cascadeCount,
+      });
+    }
+  };
 
-  const handleUndoDismiss = useCallback(() => {
-    setUndoInfo(null);
-  }, []);
+  const handleDisciplinaClick = (id: string) => {
+    if (statusMap.get(id) === 'nao_cursavel') return;
+    alterarCursadas([id], cursadas.has(id));
+  };
 
-  const handleToggleCursando = useCallback((codigoDisciplina: string) => {
-    setCursando((prev) => {
-      const next = new Set(prev);
-      if (next.has(codigoDisciplina)) next.delete(codigoDisciplina);
-      else next.add(codigoDisciplina);
-      return next;
-    });
-  }, []);
+  const handleMarkSemestre = (sem: number) => {
+    const ids = semestreMap.get(sem)?.map(d => d.codigoDisciplina);
+    if (ids) alterarCursadas(ids, ids.every(id => cursadas.has(id)));
+  };
 
-  const handleResetPlano = useCallback(() => {
-    setPlano({});
-    setCursadas(new Set());
-    setCursando(new Set());
-    setComplementares(0);
-    setUndoInfo(null);
-  }, []);
+  const handleUndo = () => {
+    if (undoInfo) aplicar(undoInfo.snapshot);
+  };
+  const handleUndoDismiss = useCallback(() => setUndoInfo(null), []);
 
-  const handleComplementaresChange = useCallback(
-    (horas: number) => {
-      if (!Number.isFinite(horas)) return;
-      setComplementares(Math.min(Math.max(Math.round(horas), 0), horasComplementares));
-    },
-    [horasComplementares]
-  );
+  const handleToggleCursando = useCallback((id: string) => {
+    if (statusMap.get(id) !== 'cursavel') return;
+    const next = new Set(cursando);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    aplicar({ ...estado, cursando: next });
+  }, [aplicar, estado, cursando, statusMap]);
 
-  const handleMarkSemestre = useCallback(
-    (sem: number) => {
-      const disciplinas = semestreMap.get(sem);
-      if (!disciplinas) return;
-      const allCursadas = disciplinas.every((d) => cursadas.has(d.codigoDisciplina));
-      if (allCursadas) {
-        setCursadas((prev) => {
-          const next = new Set(prev);
-          const toRemove = new Set<string>();
-          const queue = disciplinas.map((d) => d.codigoDisciplina);
-          for (const code of queue) toRemove.add(code);
-          while (queue.length > 0) {
-            const code = queue.pop()!;
-            for (const dep of dependentsMap.get(code) || []) {
-              if (next.has(dep) && !toRemove.has(dep)) {
-                toRemove.add(dep);
-                queue.push(dep);
-              }
-            }
-          }
-          for (const code of toRemove) next.delete(code);
-          return next;
-        });
-        setUndoInfo(null);
-      } else {
-        const cursaveisNoSem = disciplinas
-          .filter((d) => statusMap.get(d.codigoDisciplina) === 'cursavel')
-          .map((d) => d.codigoDisciplina);
-        setCursadas((prev) => {
-          const next = new Set(prev);
-          for (const code of cursaveisNoSem) next.add(code);
-          return next;
-        });
-      }
-    },
-    [semestreMap, cursadas, statusMap, dependentsMap]
-  );
+  const setPlano = useCallback((update: React.SetStateAction<Record<string, number>>) => {
+    aplicar({ ...estado, plano: typeof update === 'function' ? update(estado.plano) : update });
+  }, [estado, aplicar]);
+
+  const handleResetPlano = () => aplicar({
+    plano: {}, cursadas: new Set(), cursando: new Set(), complementares: 0,
+  });
+
+  const handleComplementaresChange = (horas: number) => {
+    if (Number.isFinite(horas)) {
+      aplicar({ ...estado, complementares: Math.min(Math.max(Math.round(horas), 0), horasComplementares) });
+    }
+  };
 
   return {
+    estado,
+    aplicar,
     cursadas,
-    setCursadas,
     cursando,
     handleToggleCursando,
     plano,
@@ -341,7 +264,6 @@ export function useCursoState(curso: Curso) {
     statusMap,
     disciplinasMap,
     dependentsMap,
-    validCodes,
     progressInfo,
     semestreMap,
     semestres,

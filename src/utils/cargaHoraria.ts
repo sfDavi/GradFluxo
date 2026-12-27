@@ -1,3 +1,4 @@
+import { read, write } from '../utils/storage';
 import type { Curso } from '../types';
 
 /**
@@ -33,7 +34,7 @@ export function getComplementaresKey(codigoCurso: string): string {
  */
 export function loadComplementares(codigoCurso: string, max: number): number {
   try {
-    const stored = localStorage.getItem(getComplementaresKey(codigoCurso));
+    const stored = read(getComplementaresKey(codigoCurso));
     if (stored) {
       const horas = Number(stored);
       if (Number.isFinite(horas)) {
@@ -48,9 +49,9 @@ export function loadComplementares(codigoCurso: string, max: number): number {
 
 export function saveComplementares(codigoCurso: string, horas: number): void {
   if (horas <= 0) {
-    localStorage.removeItem(getComplementaresKey(codigoCurso));
+    write(getComplementaresKey(codigoCurso), null);
   } else {
-    localStorage.setItem(getComplementaresKey(codigoCurso), String(horas));
+    write(getComplementaresKey(codigoCurso), String(horas));
   }
 }
 

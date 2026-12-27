@@ -1,10 +1,11 @@
+import { read, write } from '../utils/storage';
 import { useCallback, useEffect, useState } from 'react';
 
 type Theme = 'dark' | 'light';
 const STORAGE_KEY = 'gradfluxo-theme';
 
 function getInitialTheme(): Theme {
-  return localStorage.getItem(STORAGE_KEY) === 'dark' ? 'dark' : 'light';
+  return read(STORAGE_KEY) === 'dark' ? 'dark' : 'light';
 }
 
 export function useTheme() {
@@ -12,7 +13,7 @@ export function useTheme() {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem(STORAGE_KEY, theme);
+    write(STORAGE_KEY, theme);
   }, [theme]);
 
   const toggleTheme = useCallback(() => {

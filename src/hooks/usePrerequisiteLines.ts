@@ -13,7 +13,7 @@ export interface Line {
 export function usePrerequisiteLines(
   gridRef: React.RefObject<HTMLDivElement | null>,
   curso: Curso,
-  cursadas: Set<string>,
+  isMobile: boolean,
   plano: Record<string, number>
 ) {
   const [lines, setLines] = useState<Line[]>([]);
@@ -47,16 +47,18 @@ export function usePrerequisiteLines(
     const grid = gridRef.current;
     if (!grid) return;
     const gridRect = grid.getBoundingClientRect();
+    const positions = new Map<string, DOMRect>();
+    for (const card of grid.querySelectorAll<HTMLElement>('[data-disciplina]')) {
+      positions.set(card.dataset.disciplina!, card.getBoundingClientRect());
+    }
     const newLines: Line[] = [];
     for (const d of curso.disciplinas) {
       if (d.prerequisitos.length === 0) continue;
-      const toEl = grid.querySelector(`[data-disciplina="${d.codigoDisciplina}"]`) as HTMLElement | null;
-      if (!toEl) continue;
-      const toRect = toEl.getBoundingClientRect();
+      const toRect = positions.get(d.codigoDisciplina);
+      if (!toRect) continue;
       for (const pre of d.prerequisitos) {
-        const fromEl = grid.querySelector(`[data-disciplina="${pre}"]`) as HTMLElement | null;
-        if (!fromEl) continue;
-        const fromRect = fromEl.getBoundingClientRect();
+        const fromRect = positions.get(pre);
+        if (!fromRect) continue;
         newLines.push({
           x1: fromRect.right - gridRect.left,
           y1: fromRect.top + fromRect.height / 2 - gridRect.top,
@@ -73,7 +75,7 @@ export function usePrerequisiteLines(
   useLayoutEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     calculateLines();
-  }, [calculateLines, cursadas, plano]);
+  }, [calculateLines, isMobile, plano]);
 
   useEffect(() => {
     const grid = gridRef.current;
@@ -85,7 +87,7 @@ export function usePrerequisiteLines(
       ro.disconnect();
       window.removeEventListener('resize', calculateLines);
     };
-  }, [calculateLines, gridRef]);
+  }, [calculateLines, gridRef, isMobile]);
 
   const isLineHighlighted = useCallback(
     (line: Line) => {
